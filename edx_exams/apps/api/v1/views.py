@@ -305,6 +305,7 @@ class ProctoringProvidersView(ListAPIView):
     """
 
     authentication_classes = (JwtAuthentication,)
+    permission_classes = (IsAuthenticated,)
     model = ProctoringProvider
     serializer_class = ProctoringProviderSerializer
 
@@ -514,6 +515,7 @@ class ExamAttemptView(ExamsAPIView):
     Supports:
         HTTP PUT: Update an exam attempt's status.
         HTTP POST: Create an exam attempt.
+        HTTP DELETE: Delete an exam attempt. Requires staff or course staff access.
 
     HTTP PUT
     Updates the attempt status based on a provided action
@@ -622,6 +624,8 @@ class ExamAttemptView(ExamsAPIView):
     def delete(self, request, attempt_id):
         """
         HTTP DELETE handler to delete exam attempt
+
+        Only staff and course staff can delete an attempt.
         """
         exam_attempt = get_attempt_by_id(attempt_id)
         if exam_attempt is None:
@@ -630,13 +634,9 @@ class ExamAttemptView(ExamsAPIView):
                 data={'detail': f'Attempt with attempt_id={attempt_id} does not exist.'}
             )
 
-        if (
-            exam_attempt.user.id != request.user.id and
-            not request.user.is_staff and
-            not request.user.has_course_staff_permission(exam_attempt.exam.course_id)
-        ):
+        if not request.user.has_course_staff_permission(exam_attempt.exam.course_id):
             error_msg = (
-                f'user_id={exam_attempt.user.id} attempted to delete attempt_id={exam_attempt.id} in '
+                f'user_id={request.user.id} attempted to delete attempt_id={exam_attempt.id} in '
                 f'course_id={exam_attempt.exam.course_id} but does not have access to it.'
             )
             error = {'detail': error_msg}

@@ -688,6 +688,14 @@ class ExamRosterTestCase(ExamsAPITestCase):
         """
         return self.client.get(reverse('lti:exam_roster', kwargs={'exam_id': exam_id}))
 
+    def test_requires_authentication(self):
+        """
+        Test that anonymous users get a 401 response.
+        """
+        self.client.logout()
+        response = self._get_response(self.exam.id)
+        self.assertEqual(response.status_code, 401)
+
     def test_course_staff_access(self):
         """
         Test the endpoint requires course staff access.
