@@ -16,7 +16,11 @@ from token_utils.api import unpack_token_for
 from edx_exams.apps.api.serializers import ExamSerializer, StudentAttemptSerializer
 from edx_exams.apps.api.test_utils import ExamsAPITestCase
 from edx_exams.apps.core.exam_types import get_exam_type
-from edx_exams.apps.core.exceptions import ExamAttemptOnPastDueExam, ExamIllegalStatusTransition
+from edx_exams.apps.core.exceptions import (
+    ExamAttemptOnPastDueExam,
+    ExamEnrollmentUnavailable,
+    ExamIllegalStatusTransition
+)
 from edx_exams.apps.core.models import (
     CourseExamConfiguration,
     CourseStaffRole,
@@ -652,6 +656,12 @@ class ExamAccessTokensViewsTests(ExamsAPITestCase):
     def setUp(self):
         super().setUp()
 
+        enrollment_patcher = patch(
+            'edx_exams.apps.core.enrollment.get_active_enrollment_mode', return_value='verified'
+        )
+        self.mock_get_enrollment_mode = enrollment_patcher.start()
+        self.addCleanup(enrollment_patcher.stop)
+
         self.course_id = 'course-v1:edx+test+f19'
 
         self.user.is_staff = False
@@ -761,6 +771,31 @@ class ExamAccessTokensViewsTests(ExamsAPITestCase):
         self.assertEqual(response_status, response.status_code)
         if response_status == 200:
             self.assert_valid_exam_access_token(response, self.user, exam)
+
+    @ddt.data(
+        ('started', None, None, 403),  # not enrolled
+        ('started', 'audit', None, 200),  # any active enrollment
+        ('started', None, ExamEnrollmentUnavailable, 200),  # do not interrupt a started exam
+        (None, None, None, 403),
+        (None, None, ExamEnrollmentUnavailable, 503),
+    )
+    @ddt.unpack
+    def test_enrollment(self, attempt_status, mode, error, response_status):
+        """
+        Verify that access requires an active enrollment, with or without an exam attempt
+        """
+        self.mock_get_enrollment_mode.return_value = mode
+        self.mock_get_enrollment_mode.side_effect = error
+        url = self.past_due_url
+        if attempt_status:
+            url = self.url
+            ExamAttemptFactory(
+                user=self.user, exam=self.exam, status=attempt_status, start_time=timezone.now(),
+            )
+
+        response = self.get_exam_access(self.user, url)
+        self.assertEqual(response.status_code, response_status)
+        self.assertEqual('exam_access_token' in response.data, response_status == 200)
 
     def test_access_not_granted_started_exam_attempt_missing_start_time(self):
         """
@@ -1177,6 +1212,12 @@ class ExamAttemptViewTest(ExamsAPITestCase):
     def setUp(self):
         super().setUp()
 
+        enrollment_patcher = patch(
+            'edx_exams.apps.core.enrollment.get_active_enrollment_mode', return_value='verified'
+        )
+        self.mock_get_enrollment_mode = enrollment_patcher.start()
+        self.addCleanup(enrollment_patcher.stop)
+
         self.exam = ExamFactory(
             provider=self.test_provider,
         )
@@ -1334,6 +1375,48 @@ class ExamAttemptViewTest(ExamsAPITestCase):
         self.assertEqual(response.status_code, 400)
         # check that error message is specific to starting an attempt
         self.assertIn('Unrecognized action', response.data['detail'])
+
+    @ddt.data(
+        (None, None, 403),
+        ('audit', None, 403),
+        (None, ExamEnrollmentUnavailable, 503),
+        ('verified', None, 200),
+    )
+    @ddt.unpack
+    def test_post_enrollment(self, mode, error, response_status):
+        """
+        Test that an attempt is only created for a learner with an eligible enrollment
+        """
+        self.mock_get_enrollment_mode.return_value = mode
+        self.mock_get_enrollment_mode.side_effect = error
+
+        response = self.post_api(self.non_staff_user, {'start_clock': 'false', 'exam_id': self.exam.id})
+        self.assertEqual(response.status_code, response_status)
+        self.assertEqual(ExamAttempt.objects.filter(user=self.non_staff_user).exists(), response_status == 200)
+
+    def test_post_missing_exam(self):
+        """
+        Test that an exam that does not exist returns 400
+        """
+        response = self.post_api(self.non_staff_user, {'start_clock': 'false', 'exam_id': 9999999})
+        self.assertEqual(response.status_code, 400)
+
+    def test_start_requires_enrollment(self):
+        """
+        Test that a learner who is not enrolled can resume a started attempt but not start a new one
+        """
+        self.mock_get_enrollment_mode.return_value = None
+        attempt = ExamAttemptFactory(
+            user=self.non_staff_user, exam=self.exam, status=ExamAttemptStatus.ready_to_start,
+        )
+        response = self.put_api(self.non_staff_user, attempt.id, {'action': 'start'})
+        self.assertEqual(response.status_code, 403)
+
+        attempt.status = ExamAttemptStatus.ready_to_submit
+        attempt.start_time = timezone.now()
+        attempt.save()
+        response = self.put_api(self.non_staff_user, attempt.id, {'action': 'start'})
+        self.assertEqual(response.status_code, 200)
 
     @patch('edx_exams.apps.api.v1.views.create_exam_attempt')
     def test_post_exception_raised(self, mock_create_attempt):

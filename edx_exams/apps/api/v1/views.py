@@ -47,7 +47,9 @@ from edx_exams.apps.core.api import (
     reset_exam_attempt,
     update_attempt_status
 )
+from edx_exams.apps.core.enrollment import check_exam_enrollment
 from edx_exams.apps.core.exam_types import get_exam_type
+from edx_exams.apps.core.exceptions import ExamEnrollmentUnavailable
 from edx_exams.apps.core.models import (
     CourseExamConfiguration,
     Exam,
@@ -323,7 +325,8 @@ class ExamAccessTokensView(ExamsAPIView):
     as an exam access token or not grant access. Access is granted if the requesting
     user is course staff, if there is an existing exam attempt (must be started if
     no due date or prior to due date or verified if past the due date), or if the
-    exam is past its due date.
+    exam is past its due date. Users who are not course staff also need an active
+    enrollment in the course.
 
     HTTP GET
     Provides an Exam Access Token as a cookie if access is granted.
@@ -352,6 +355,20 @@ class ExamAccessTokensView(ExamsAPIView):
             exp_window = default_exp_seconds
 
         return exp_window
+
+    @classmethod
+    def check_enrollment(cls, exam, user, exam_attempt):
+        """
+        Raise an exception if the user does not have an active enrollment in the course.
+
+        If the LMS does not give an answer, do not interrupt a learner who is taking the exam.
+        """
+        try:
+            check_exam_enrollment(user, exam, check_mode=False)
+        except ExamEnrollmentUnavailable:
+            if exam_attempt is None or exam_attempt.status != ExamAttemptStatus.started:
+                raise
+            log.warning('Granting access to started attempt_id=%s without an enrollment check', exam_attempt.id)
 
     @classmethod
     def get_response(cls, exam, user):
@@ -393,6 +410,7 @@ class ExamAccessTokensView(ExamsAPIView):
             grant_access, response_status = True, status.HTTP_200_OK
 
         if grant_access:
+            cls.check_enrollment(exam, user, exam_attempt)
             log.info('Creating exam access token')
             access_token = sign_token_for(user.lms_user_id, expiration_window, claims)
             data = {'exam_access_token': access_token, 'exam_access_token_expiration': expiration_window}
@@ -593,6 +611,10 @@ class ExamAttemptView(ExamsAPIView):
             return Response(status=status.HTTP_403_FORBIDDEN, data=error)
 
         to_status = action_mapping.get(action)
+        # an attempt that has a start time is only being resumed, so do not check it again
+        if to_status == ExamAttemptStatus.started and attempt.start_time is None:
+            check_exam_enrollment(request.user, attempt.exam)
+
         if to_status:
             attempt_id = update_attempt_status(attempt_id, to_status)
             data = {'exam_attempt_id': attempt_id}
@@ -610,6 +632,11 @@ class ExamAttemptView(ExamsAPIView):
         should_start_immediately = request.data.get('start_clock', 'false').lower() == 'true'
         exam_id = request.data.get('exam_id', None)
         user_id = request.user.id
+
+        # create_exam_attempt raises an exception if the exam does not exist
+        exam = get_exam_by_id(exam_id)
+        if exam is not None:
+            check_exam_enrollment(request.user, exam)
 
         exam_attempt_id = create_exam_attempt(exam_id, user_id)
 

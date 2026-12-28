@@ -22,6 +22,7 @@ from lti_consumer.lti_1p3.extensions.rest_framework.permissions import LtiProcto
 from lti_consumer.models import LtiConfiguration
 from lti_consumer.utils import get_lti_api_base
 from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -34,7 +35,12 @@ from edx_exams.apps.core.api import (
     get_exam_url_path,
     update_attempt_status
 )
-from edx_exams.apps.core.exceptions import ExamIllegalStatusTransition
+from edx_exams.apps.core.enrollment import check_exam_enrollment
+from edx_exams.apps.core.exceptions import (
+    ExamEnrollmentRequired,
+    ExamEnrollmentUnavailable,
+    ExamIllegalStatusTransition
+)
 from edx_exams.apps.core.models import AssessmentControlResult, User
 from edx_exams.apps.core.statuses import ExamAttemptStatus
 
@@ -214,6 +220,11 @@ def start_proctoring(request, attempt_id):
         return Response(status=status.HTTP_403_FORBIDDEN, data=error)
 
     try:
+        check_exam_enrollment(user, attempt.exam)
+    except (ExamEnrollmentRequired, ExamEnrollmentUnavailable) as exc:
+        return Response(status=exc.http_status, data={'detail': str(exc)})
+
+    try:
         update_attempt_status(attempt_id, ExamAttemptStatus.download_software_clicked)
     except ExamIllegalStatusTransition:
         error_msg = (
@@ -385,6 +396,8 @@ def launch_instructor_tool(request, exam_id):
 @csrf_exempt
 @api_view(['GET'])
 @require_http_methods(['GET'])
+@authentication_classes((JwtAuthentication, SessionAuthentication))
+@permission_classes((IsAuthenticated,))
 def exam_roster(request, exam_id):
     """
     Returns a list of users who have an attempt for the exam.

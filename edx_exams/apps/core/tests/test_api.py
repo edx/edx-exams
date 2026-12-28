@@ -34,7 +34,8 @@ from edx_exams.apps.core.exceptions import (
     ExamAttemptAlreadyExists,
     ExamAttemptOnPastDueExam,
     ExamDoesNotExist,
-    ExamIllegalStatusTransition
+    ExamIllegalStatusTransition,
+    ExamNotActive
 )
 from edx_exams.apps.core.models import Exam, ExamAttempt
 from edx_exams.apps.core.statuses import ExamAttemptStatus
@@ -554,6 +555,7 @@ class TestCreateExamAttempt(ExamsAPITestCase):
             exam_name='test_exam',
             exam_type='proctored',
             time_limit_mins=30,
+            is_active=True,
         )
 
     @ddt.data(
@@ -570,11 +572,12 @@ class TestCreateExamAttempt(ExamsAPITestCase):
             resource_id=str(uuid.uuid4()),
             course_id=self.course_id,
             provider=self.test_provider,
-            content_id='abcd1234',
+            content_id='efgh5678',
             exam_name='test_exam',
             exam_type=exam_type,
             time_limit_mins=30,
-            due_date=timezone.now() - timedelta(minutes=60)
+            due_date=timezone.now() - timedelta(minutes=60),
+            is_active=True,
         )
 
         with self.assertRaises(ExamAttemptOnPastDueExam) as exc:
@@ -599,11 +602,12 @@ class TestCreateExamAttempt(ExamsAPITestCase):
             resource_id=str(uuid.uuid4()),
             course_id=self.course_id,
             provider=self.test_provider,
-            content_id='abcd1234',
+            content_id='efgh5678',
             exam_name='test_exam',
             exam_type=exam_type,
             time_limit_mins=30,
-            due_date=timezone.now() + due_date_delta
+            due_date=timezone.now() + due_date_delta,
+            is_active=True,
         )
 
         attempt_id = create_exam_attempt(exam.id, self.user.id)
@@ -625,6 +629,16 @@ class TestCreateExamAttempt(ExamsAPITestCase):
 
         err_msg = f'Exam with exam_id={fake_exam_id} does not exist.'
         self.assertEqual(err_msg, str(exc.exception))
+
+    def test_inactive_exam(self):
+        """
+        Test that an attempt cannot be created for an exam that is not active
+        """
+        self.exam.is_active = False
+        self.exam.save()
+
+        with self.assertRaises(ExamNotActive):
+            create_exam_attempt(self.exam.id, self.user.id)
 
     def test_attempt_already_exists(self):
         """
@@ -776,6 +790,7 @@ class TestGetCurrentExamAttempt(ExamsAPITestCase):
             exam_name='test_exam',
             exam_type='proctored',
             time_limit_mins=30,
+            is_active=True,
         )
 
     def test_get_attempt(self):
@@ -838,6 +853,7 @@ class TestGetAttemptForUserWithAttemptNumberAndResourceId(ExamsAPITestCase):
             exam_name='test_exam',
             exam_type='proctored',
             time_limit_mins=30,
+            is_active=True,
         )
 
         self.exam_attempt = ExamAttempt.objects.create(

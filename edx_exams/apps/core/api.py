@@ -16,7 +16,8 @@ from edx_exams.apps.core.exceptions import (
     ExamAttemptAlreadyExists,
     ExamAttemptOnPastDueExam,
     ExamDoesNotExist,
-    ExamIllegalStatusTransition
+    ExamIllegalStatusTransition,
+    ExamNotActive
 )
 from edx_exams.apps.core.models import CourseExamConfiguration, Exam, ExamAttempt, ProctoringProvider, StudentAllowance
 from edx_exams.apps.core.signals.signals import (
@@ -302,6 +303,9 @@ def create_exam_attempt(exam_id, user_id):
             f'Exam with exam_id={exam_id} does not exist.'
         )
         raise ExamDoesNotExist(err_msg)
+
+    if not exam_obj.is_active:
+        raise ExamNotActive(f'Cannot create attempt for exam_id={exam_id} because the exam is not active.')
 
     if ExamAttempt.get_current_exam_attempt(user_id, exam_id) is not None:
         err_msg = (
