@@ -106,7 +106,12 @@ class TestEmail(TestCase):
         """
         Test no email is sent for statuses that should not trigger
         """
-        update_attempt_status(self.started_attempt.id, status)
+        attempt = ExamAttemptFactory.create(
+            exam=self.proctored_exam,
+            user=UserFactory.create(),
+            status='ready_to_start',
+        )
+        update_attempt_status(attempt.id, status)
         self.assertEqual(len(mail.outbox), 0)
 
     def test_non_proctored_exam_should_not_send_email(self):

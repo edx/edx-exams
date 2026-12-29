@@ -603,8 +603,16 @@ class ProctoringProvidersViewTest(ExamsAPITestCase):
         url = reverse('api:v1:proctoring-providers-list')
         if org:
             url += f'?org={org}'
-        response = self.client.get(url)
+        response = self.client.get(url, **self.build_jwt_headers(self.user))
         return response
+
+    def test_requires_authentication(self):
+        """
+        Anonymous users cannot list the proctoring providers
+        """
+        self.client.logout()
+        response = self.client.get(reverse('api:v1:proctoring-providers-list'))
+        self.assertEqual(response.status_code, 401)
 
     def test_proctoring_providers_list(self):
         test_provider2 = ProctoringProviderFactory()
@@ -1463,29 +1471,58 @@ class ExamAttemptViewTest(ExamsAPITestCase):
         if start_immediately:
             mock_update_attempt.assert_called_once_with(mock_attempt_id, ExamAttemptStatus.started)
 
-    def test_learner_delete_attempt(self):
+    @ddt.data(
+        ('timed', 200, ExamAttemptStatus.started),
+        ('proctored', 400, ExamAttemptStatus.created),
+        ('practice', 400, ExamAttemptStatus.created),
+    )
+    @ddt.unpack
+    def test_post_start_clock(self, exam_type, response_status, attempt_status):
         """
-        Non-staff users can only delete their own exam attempts
+        Test that only an exam without proctoring can start as soon as the attempt is created
         """
-        other_user = UserFactory()
+        self.exam.exam_type = exam_type
+        self.exam.save()
+
+        response = self.post_api(self.non_staff_user, {'start_clock': 'true', 'exam_id': self.exam.id})
+        self.assertEqual(response.status_code, response_status)
+
+        attempt = ExamAttempt.objects.get(user=self.non_staff_user, exam=self.exam)
+        self.assertEqual(attempt.status, attempt_status)
+
+    @ddt.data(
+        ExamAttemptStatus.created,
+        ExamAttemptStatus.submitted,
+        ExamAttemptStatus.verified,
+        ExamAttemptStatus.rejected,
+        ExamAttemptStatus.second_review_required,
+    )
+    def test_learner_cannot_delete_own_attempt(self, attempt_status):
+        """
+        Learners cannot delete their own exam attempts, whatever the status
+        """
         attempt = ExamAttemptFactory(
             user=self.non_staff_user,
             exam=self.exam,
+            status=attempt_status,
         )
-        attempt_other_user = ExamAttemptFactory(
-            user=other_user,
+
+        response = self.delete_api(self.non_staff_user, attempt.id)
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(ExamAttempt.objects.filter(id=attempt.id).exists())
+
+    def test_learner_cannot_delete_attempt_of_other_user(self):
+        """
+        Learners cannot delete the exam attempts of other users
+        """
+        attempt = ExamAttemptFactory(
+            user=UserFactory(),
             exam=self.exam,
         )
 
-        # try to delete another user's attempt
-        response = self.delete_api(self.non_staff_user, attempt_other_user.id)
-        self.assertEqual(response.status_code, 403)
-
-        # delete own attempt
         response = self.delete_api(self.non_staff_user, attempt.id)
-        self.assertEqual(response.status_code, 204)
-        with self.assertRaises(ExamAttempt.DoesNotExist):
-            attempt.refresh_from_db()
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(ExamAttempt.objects.filter(id=attempt.id).exists())
 
     def test_staff_delete_attempt(self):
         """

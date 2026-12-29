@@ -202,6 +202,18 @@ def _check_exam_is_allowed_to_start(attempt_obj, user_id):
         )
         return False, illegal_start_msg
 
+    # Check that the proctoring tool reported that it is ready. A learner who already started
+    # the exam can also return to it from the submit page.
+    is_ready = attempt_obj.status == ExamAttemptStatus.ready_to_start or (
+        attempt_obj.status == ExamAttemptStatus.ready_to_submit and attempt_obj.start_time
+    )
+    if get_exam_type(attempt_obj.exam.exam_type).is_proctored and not is_ready:
+        proctoring_not_ready_msg = (
+            f'Cannot start exam attempt for exam_id={attempt_obj.exam.id} '
+            f'and user_id={attempt_obj.user.id} because proctoring is not ready!'
+        )
+        return False, proctoring_not_ready_msg
+
     # Check that there are no other active exam attempts for the user
     no_other_active_attempts = ExamAttempt.check_no_other_active_attempts_for_user(user_id, attempt_obj.id)
     if not no_other_active_attempts:
