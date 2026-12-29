@@ -43,7 +43,7 @@ class ExamRequestMiddleware(MiddlewareMixin):
             legacy_view = None
 
         # call into override if a function is defined for this request method
-        if legacy_view and getattr(legacy_view, request.method.lower()):
+        if legacy_view and getattr(legacy_view, request.method.lower(), None):
             course_id = view_kwargs.get('course_id')
             course_configuration = CourseExamConfiguration.get_configuration_for_course(course_id)
             if not course_configuration or course_configuration.provider is None:

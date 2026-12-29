@@ -233,7 +233,7 @@ class TestUpdateAttemptStatus(ExamsAPITestCase):
             user=self.user,
             exam=self.exam,
             attempt_number=1,
-            status=ExamAttemptStatus.created,
+            status=ExamAttemptStatus.ready_to_start,
         )
 
     @ddt.data(
@@ -304,7 +304,7 @@ class TestUpdateAttemptStatus(ExamsAPITestCase):
                 user=self.user,
                 exam=exam_with_due_date,
                 attempt_number=1,
-                status=ExamAttemptStatus.created,
+                status=ExamAttemptStatus.ready_to_start,
             )
 
             expected_allowed_time = 10 if is_due_during_exam else exam_with_due_date.time_limit_mins
@@ -314,6 +314,47 @@ class TestUpdateAttemptStatus(ExamsAPITestCase):
             self.assertEqual(updated_attempt.status, ExamAttemptStatus.started)
             self.assertEqual(updated_attempt.start_time, timezone.now())
             self.assertEqual(updated_attempt.allowed_time_limit_mins, expected_allowed_time)
+
+    @ddt.data(
+        (ExamAttemptStatus.created, False, False),
+        (ExamAttemptStatus.download_software_clicked, False, False),
+        (ExamAttemptStatus.download_software_clicked, True, False),
+        (ExamAttemptStatus.ready_to_submit, False, False),
+        (ExamAttemptStatus.ready_to_submit, True, True),
+        (ExamAttemptStatus.ready_to_start, False, True),
+        (ExamAttemptStatus.ready_to_start, True, True),
+    )
+    @ddt.unpack
+    def test_start_requires_proctoring(self, from_status, has_start_time, is_allowed):
+        """
+        Test that a proctored exam only starts when proctoring is ready, or when the learner returns to it
+        """
+        self.exam_attempt.status = from_status
+        self.exam_attempt.start_time = timezone.now() if has_start_time else None
+        self.exam_attempt.save()
+
+        if is_allowed:
+            update_attempt_status(self.exam_attempt.id, ExamAttemptStatus.started)
+        else:
+            with self.assertRaises(ExamIllegalStatusTransition) as exc:
+                update_attempt_status(self.exam_attempt.id, ExamAttemptStatus.started)
+            self.assertIn('proctoring is not ready', str(exc.exception))
+
+        self.exam_attempt.refresh_from_db()
+        self.assertEqual(self.exam_attempt.status, ExamAttemptStatus.started if is_allowed else from_status)
+
+    def test_start_timed_exam(self):
+        """
+        Test that an exam without proctoring starts right after the attempt is created
+        """
+        self.exam.exam_type = 'timed'
+        self.exam.save()
+        self.exam_attempt.status = ExamAttemptStatus.created
+        self.exam_attempt.save()
+
+        update_attempt_status(self.exam_attempt.id, ExamAttemptStatus.started)
+        self.exam_attempt.refresh_from_db()
+        self.assertEqual(self.exam_attempt.status, ExamAttemptStatus.started)
 
     def test_submit_attempt(self):
         """

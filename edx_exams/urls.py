@@ -22,7 +22,9 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import TemplateView
-from edx_api_doc_tools import make_api_info, make_docs_urls
+from drf_yasg.views import get_schema_view
+from edx_api_doc_tools import get_docs_urls, make_api_info
+from rest_framework.permissions import IsAdminUser
 
 from edx_exams.apps.api import urls as api_urls
 from edx_exams.apps.core import views as core_views
@@ -55,7 +57,15 @@ api_info = make_api_info(
     description='A REST API for interacting with the edX exams service.'
 )
 
-urlpatterns += make_docs_urls(
+# edx_api_doc_tools.make_docs_urls always makes the docs public, so build the view here to restrict it to staff.
+docs_schema_view = get_schema_view(
     api_info,
-    api_url_patterns=[path('health/', core_views.Health.as_view(), name='health'), path('api/', include(api_urls))]
+    public=True,  # show every endpoint, regardless of the permissions of the staff user
+    permission_classes=(IsAdminUser,),
+    patterns=[path('health/', core_views.Health.as_view(), name='health'), path('api/', include(api_urls))],
+)
+
+urlpatterns += get_docs_urls(
+    docs_data_view=docs_schema_view.without_ui(),
+    docs_ui_view=docs_schema_view.with_ui('swagger'),
 )

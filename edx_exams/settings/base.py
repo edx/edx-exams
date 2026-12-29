@@ -82,6 +82,15 @@ MIDDLEWARE = (
 )
 
 REST_FRAMEWORK = {
+    # JwtAuthentication is first so that unauthenticated requests get a 401 response instead of a 403.
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'edx_rest_framework_extensions.auth.jwt.authentication.JwtAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ),
+    # Views that are deliberately public must set AllowAny explicitly.
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
     'PAGE_SIZE': 100
 }
 

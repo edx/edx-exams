@@ -10,6 +10,7 @@ from django.shortcuts import redirect
 from django.views.generic import View
 from edx_api_doc_tools import schema
 from edx_django_utils.monitoring import ignore_transaction
+from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
 from edx_exams.apps.core.constants import Status
@@ -35,6 +36,9 @@ class Health(APIView):
         >>> response.content
         '{"overall_status": "OK", "detailed_status": {"database_status": "OK", "lms_status": "OK"}}'
     """
+    # Load balancer and Kubernetes probes call this endpoint without credentials.
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
 
     @schema(
         parameters=[],
