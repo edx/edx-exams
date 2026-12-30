@@ -16,18 +16,19 @@
 | edx\_exams/apps/api/urls.py                                                           |        4 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/api/v1/\_\_init\_\_.py                                                |       15 |        0 |        4 |        0 |    100% |           |
 | edx\_exams/apps/api/v1/tests/\_\_init\_\_.py                                          |        0 |        0 |        0 |        0 |    100% |           |
-| edx\_exams/apps/api/v1/tests/test\_views.py                                           |      978 |        0 |       36 |        0 |    100% |           |
+| edx\_exams/apps/api/v1/tests/test\_views.py                                           |     1017 |        0 |       38 |        0 |    100% |           |
 | edx\_exams/apps/api/v1/urls.py                                                        |        5 |        0 |        0 |        0 |    100% |           |
-| edx\_exams/apps/api/v1/views.py                                                       |      298 |        0 |       68 |        0 |    100% |           |
+| edx\_exams/apps/api/v1/views.py                                                       |      314 |        0 |       74 |        0 |    100% |           |
 | edx\_exams/apps/core/\_\_init\_\_.py                                                  |        0 |        0 |        0 |        0 |    100% |           |
-| edx\_exams/apps/core/api.py                                                           |      186 |        0 |       52 |        0 |    100% |           |
+| edx\_exams/apps/core/api.py                                                           |      188 |        0 |       54 |        0 |    100% |           |
 | edx\_exams/apps/core/apps.py                                                          |        5 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/core/constants.py                                                     |        9 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/core/context\_processors.py                                           |        3 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/core/data.py                                                          |        6 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/core/email.py                                                         |       36 |        0 |       10 |        0 |    100% |           |
+| edx\_exams/apps/core/enrollment.py                                                    |       33 |        0 |        8 |        0 |    100% |           |
 | edx\_exams/apps/core/exam\_types.py                                                   |       35 |        0 |        4 |        0 |    100% |           |
-| edx\_exams/apps/core/exceptions.py                                                    |        7 |        0 |        0 |        0 |    100% |           |
+| edx\_exams/apps/core/exceptions.py                                                    |       12 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/core/management/\_\_init\_\_.py                                       |        0 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/core/management/commands/\_\_init\_\_.py                              |        0 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/core/management/commands/bulk\_add\_course\_staff.py                  |       38 |        3 |        4 |        0 |     93% |     75-80 |
@@ -69,9 +70,10 @@
 | edx\_exams/apps/core/statuses.py                                                      |       29 |        0 |        2 |        0 |    100% |           |
 | edx\_exams/apps/core/test\_utils/factories.py                                         |       77 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/core/tests/\_\_init\_\_.py                                            |        0 |        0 |        0 |        0 |    100% |           |
-| edx\_exams/apps/core/tests/test\_api.py                                               |      373 |        0 |        2 |        0 |    100% |           |
+| edx\_exams/apps/core/tests/test\_api.py                                               |      378 |        0 |        2 |        0 |    100% |           |
 | edx\_exams/apps/core/tests/test\_context\_processors.py                               |        8 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/core/tests/test\_email.py                                             |       58 |        0 |        4 |        0 |    100% |           |
+| edx\_exams/apps/core/tests/test\_enrollment.py                                        |       66 |        0 |        4 |        0 |    100% |           |
 | edx\_exams/apps/core/tests/test\_handlers.py                                          |       67 |        0 |        2 |        0 |    100% |           |
 | edx\_exams/apps/core/tests/test\_models.py                                            |      100 |        0 |        6 |        0 |    100% |           |
 | edx\_exams/apps/core/tests/test\_urls.py                                              |       29 |        0 |        6 |        0 |    100% |           |
@@ -85,9 +87,9 @@
 | edx\_exams/apps/lti/signals/tests/\_\_init\_\_.py                                     |        0 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/lti/signals/tests/test\_handlers.py                                   |       54 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/lti/tests/\_\_init\_\_.py                                             |        0 |        0 |        0 |        0 |    100% |           |
-| edx\_exams/apps/lti/tests/test\_views.py                                              |      276 |        0 |        4 |        0 |    100% |           |
+| edx\_exams/apps/lti/tests/test\_views.py                                              |      293 |        0 |        4 |        0 |    100% |           |
 | edx\_exams/apps/lti/urls.py                                                           |        4 |        0 |        0 |        0 |    100% |           |
-| edx\_exams/apps/lti/views.py                                                          |      166 |        0 |       28 |        0 |    100% |           |
+| edx\_exams/apps/lti/views.py                                                          |      174 |        0 |       28 |        0 |    100% |           |
 | edx\_exams/apps/router/\_\_init\_\_.py                                                |        0 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/router/interop.py                                                     |       72 |        0 |       12 |        0 |    100% |           |
 | edx\_exams/apps/router/middleware.py                                                  |       18 |        0 |        4 |        0 |    100% |           |
@@ -96,7 +98,7 @@
 | edx\_exams/apps/router/tests/test\_views.py                                           |      150 |        0 |        0 |        0 |    100% |           |
 | edx\_exams/apps/router/views.py                                                       |       46 |        1 |        6 |        0 |     98% |        61 |
 | edx\_exams/urls.py                                                                    |       17 |        0 |        0 |        0 |    100% |           |
-| **TOTAL**                                                                             | **4065** |    **6** |  **292** |    **2** | **99%** |           |
+| **TOTAL**                                                                             | **4256** |    **6** |  **314** |    **2** | **99%** |           |
 
 
 ## Setup coverage badge
