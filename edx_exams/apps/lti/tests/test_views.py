@@ -17,6 +17,7 @@ from lti_consumer.models import LtiConfiguration, LtiProctoringConsumer
 from lti_consumer.utils import get_lti_api_base
 
 from edx_exams.apps.api.test_utils import ExamsAPITestCase, UserFactory
+from edx_exams.apps.core.exceptions import ExamEnrollmentUnavailable
 from edx_exams.apps.core.models import AssessmentControlResult, CourseStaffRole
 from edx_exams.apps.core.statuses import ExamAttemptStatus
 from edx_exams.apps.core.test_utils.factories import (
@@ -471,6 +472,30 @@ class LtiStartProctoringTestCase(ExamsAPITestCase):
         response = self.client.get(self.url, **headers)
 
         self.assertEqual(response.status_code, 403)
+
+    def test_start_proctoring_enrollment(self, mock_get_lti_launch_url):
+        """
+        Test that a learner without an eligible enrollment cannot launch the proctoring tool.
+        """
+        learner = UserFactory()
+        attempt = ExamAttemptFactory(user=learner, exam=self.exam)
+        url = self.get_start_proctoring_url(attempt.id)
+        headers = self.build_jwt_headers(learner)
+
+        with patch('edx_exams.apps.core.enrollment.get_active_enrollment_mode') as mock_get_mode:
+            mock_get_mode.return_value = None
+            self.assertEqual(self.client.get(url, **headers).status_code, 403)
+
+            mock_get_mode.side_effect = ExamEnrollmentUnavailable
+            self.assertEqual(self.client.get(url, **headers).status_code, 503)
+
+            mock_get_lti_launch_url.assert_not_called()
+            attempt.refresh_from_db()
+            self.assertEqual(attempt.status, ExamAttemptStatus.created)
+
+            mock_get_mode.side_effect = None
+            mock_get_mode.return_value = 'verified'
+            self.assertEqual(self.client.get(url, **headers).status_code, 302)
 
     def test_start_proctoring_unauthorized_user(self, mock_get_lti_launch_url):  # pylint: disable=unused-argument
         """

@@ -35,3 +35,23 @@ class ExamAttemptAlreadyExists(ExamBaseException):
     """
     Raised when trying to start an exam when an Exam Attempt already exists.
     """
+
+
+class ExamNotActive(ExamBaseException):
+    """
+    Raised when trying to create an attempt for an exam that is not active
+    """
+
+
+class ExamEnrollmentRequired(ExamBaseException):
+    """
+    Raised if a user's course enrollment does not allow access to an exam
+    """
+    http_status = status.HTTP_403_FORBIDDEN
+
+
+class ExamEnrollmentUnavailable(ExamBaseException):
+    """
+    Raised if the LMS could not be asked for a user's course enrollment
+    """
+    http_status = status.HTTP_503_SERVICE_UNAVAILABLE
